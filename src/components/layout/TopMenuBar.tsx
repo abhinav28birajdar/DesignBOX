@@ -580,7 +580,7 @@ export default function TopMenuBar({
         ref={inputRef}
         className="hidden"
         type="file"
-        accept="image/*,.designbox,.json"
+        accept="image/*,.psd,.designbox,.json"
         onChange={(event) => {
           const file = event.target.files?.[0];
           if (file) onOpen(file);

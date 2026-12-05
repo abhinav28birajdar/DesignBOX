@@ -104,7 +104,7 @@ export default function HomePage({ onNewProject, onOpenProject, onOpenFile }: Ho
               onClick={() => {
                 const input = document.createElement("input");
                 input.type = "file";
-                input.accept = "image/*,.designbox,.json";
+                input.accept = "image/*,.psd,.designbox,.json";
                 input.onchange = () => {
                   const file = input.files?.[0];
                   if (file) onOpenFile(file);
@@ -115,7 +115,7 @@ export default function HomePage({ onNewProject, onOpenProject, onOpenFile }: Ho
             >
               <div className="relative z-10">
                 <div className="text-2xl font-bold mb-2">📂 Open Project</div>
-                <p className="text-slate-300">Open an image or DesignBox project</p>
+                <p className="text-slate-300">Open a PSD, image, or DesignBox project</p>
               </div>
               <div className="absolute inset-0 bg-gradient-to-r from-slate-800 to-slate-700 opacity-0 transition group-hover:opacity-100" />
             </button>

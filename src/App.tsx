@@ -176,6 +176,15 @@ export default function App() {
   const openAny = async (file: File) => {
     const name = file.name.replace(/\.[^.]+$/, "");
     try {
+      if (/\.psd$/i.test(file.name)) {
+        const { openPsd } = await import("@/utils/psdFiles");
+        const { project, compositeOnly } = await openPsd(file);
+        openDocument(project);
+        if (compositeOnly) {
+          useNotificationStore.getState().addToast("Opened the PSD composite as a single image.", "info");
+        }
+        return;
+      }
       if (/\.(designbox|json)$/i.test(file.name)) {
         openDocument(readProject(JSON.parse(await file.text()), name));
         return;
@@ -206,7 +215,7 @@ export default function App() {
     const file = event.dataTransfer.files[0];
     if (!file) return;
     event.preventDefault();
-    if (!canvas || /\.(designbox|json)$/i.test(file.name)) {
+    if (!canvas || /\.(designbox|json|psd)$/i.test(file.name)) {
       await openAny(file);
       return;
     }

@@ -1,8 +1,22 @@
 # DesignBox
 
+![DesignBox icon](public/designbox-logo.svg)
+
 > Design Without Limits
 
-DesignBox is a browser-based photo and graphic design editor. [Open DesignBox](https://abhinav28birajdar.github.io/DesignBOX/)
+DesignBox is a browser-based photo and graphic design editor. [Open the editor](https://abhinav28birajdar.github.io/DesignBOX/) · [Download a release](https://github.com/abhinav28birajdar/DesignBOX/releases)
+
+## Quick start
+
+1. Choose **New Project** for a blank canvas or **Open Project** to import an image, a PSD, or a DesignBox project.
+2. Select a layer in Layers. Use the left toolbar to draw, select, transform, or add text and shapes. Use Assets for presets and saved templates.
+3. Choose **File → Save As** for a portable `.designbox` file. Choose **Export** for PNG, JPEG, WebP, SVG, PDF, or layered PSD.
+
+## Photoshop files
+
+DesignBox opens standard `.psd` files as editable raster layers. Import preserves supported layer groups, names, visibility, opacity, and blend modes. A composite-only document opens as a single image. PSD export keeps top-level layers at their document positions and rasterizes their contents. Use `.designbox` to preserve editable text, paths, notes, and animation tracks.
+
+PSD compatibility is partial. Advanced Photoshop masks, effects, smart objects, adjustment layers, and editable Photoshop text may render differently or lose their original editing properties. PSB is outside the supported file formats.
 
 ## Editing and exporting
 
@@ -29,7 +43,23 @@ npm run build
 npm run preview
 ```
 
-For production deployments, the GitHub Actions workflow builds `dist/` and publishes it to GitHub Pages on pushes to `master`. Set `DESIGNBOX_BASE_PATH` to the deployment subpath, including the leading and trailing slashes, when building for another subpath. Root deployments can use the default.
+## Cloudflare Pages
+
+Connect this GitHub repository to a Cloudflare **Pages** project using the following settings. Git integration builds production on pushes to the production branch. [Cloudflare Pages Git integration](https://developers.cloudflare.com/pages/get-started/git-integration/)
+
+| Setting | Value |
+| --- | --- |
+| Project name | `desingbox` |
+| Production branch | `master` |
+| Build command | `npm run build` |
+| Build output directory | `dist` |
+| Node version | `22` |
+
+The Cloudflare build uses Vite's default root path. For a subpath deployment, set `DESIGNBOX_BASE_PATH` with leading and trailing slashes. The GitHub Pages workflow uses that setting for the existing GitHub Pages address.
+
+## Releases
+
+Each release records the supported features and known limits. The static ZIP contains the built app and can be published to a static web server. The release also includes the DesignBox icon. [GitHub Releases](https://github.com/abhinav28birajdar/DesignBOX/releases)
 
 ## Architecture
 
@@ -45,7 +75,7 @@ For production deployments, the GitHub Actions workflow builds `dist/` and publi
 | `public` | Application icons and web app manifest |
 | `.github/workflows` | Production deployment |
 
-The editor uses [React](https://react.dev/), [TypeScript](https://www.typescriptlang.org/), [Vite](https://vite.dev/), [Fabric.js](https://fabricjs.com/), and [Zustand](https://zustand.docs.pmnd.rs/). [localForage](https://localforage.github.io/localForage/) stores local files using browser storage. [jsPDF](https://github.com/parallax/jsPDF), [gifenc](https://github.com/mattdesl/gifenc), [UPNG.js](https://github.com/photopea/UPNG.js), and [fflate](https://github.com/101arrowz/fflate) generate downloads.
+The editor uses [React](https://react.dev/), [TypeScript](https://www.typescriptlang.org/), [Vite](https://vite.dev/), [Fabric.js](https://fabricjs.com/), and [Zustand](https://zustand.docs.pmnd.rs/). [localForage](https://localforage.github.io/localForage/) stores local files using browser storage. [ag-psd](https://github.com/Agamnentzar/ag-psd) reads and writes PSDs. [jsPDF](https://github.com/parallax/jsPDF), [gifenc](https://github.com/mattdesl/gifenc), [UPNG.js](https://github.com/photopea/UPNG.js), and [fflate](https://github.com/101arrowz/fflate) generate other downloads.
 
 ## Keyboard shortcuts
 

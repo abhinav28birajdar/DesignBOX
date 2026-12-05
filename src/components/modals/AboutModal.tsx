@@ -1,4 +1,5 @@
 import { motion } from "framer-motion";
+import { version } from "../../../package.json";
 
 interface AboutModalProps {
   open: boolean;
@@ -18,9 +19,7 @@ export default function AboutModal({ open, onClose, onOpenShortcuts }: AboutModa
         className="panel w-full max-w-lg rounded-xl p-6 bg-[#111827] border border-[#2D3748] shadow-2xl text-slate-200"
       >
         <div className="flex items-center gap-4 mb-4">
-          <div className="w-14 h-14 rounded-xl bg-gradient-to-tr from-indigo-600 to-purple-500 flex items-center justify-center text-white text-2xl font-black shadow-lg shadow-indigo-500/30">
-            DB
-          </div>
+          <img src={`${import.meta.env.BASE_URL}designbox-logo.svg`} alt="" className="h-14 w-14 rounded-xl" />
           <div>
             <h2 className="text-2xl font-bold bg-gradient-to-r from-indigo-400 via-purple-300 to-pink-400 bg-clip-text text-transparent">
               DesignBox
@@ -29,37 +28,38 @@ export default function AboutModal({ open, onClose, onOpenShortcuts }: AboutModa
               Design Without Limits
             </p>
             <span className="inline-block mt-1 text-[11px] px-2 py-0.5 rounded-full bg-slate-800 border border-slate-700 text-slate-400">
-              v1.0.0 • Client-Side Edition
+              Version {version}
             </span>
           </div>
         </div>
 
         <p className="text-xs text-slate-300 leading-relaxed mb-4">
-          DesignBox is a browser-based photo & graphic design editor combining the power of
-          Photoshop, Canva Pro, and Figma. Built with zero backend, 100% in-browser offline capabilities,
-          IndexedDB project management, and high-performance Fabric.js canvas architecture.
+          DesignBox edits layered images and graphics in your browser. Open PSD files and save editable
+          DesignBox projects to your device or browser storage.
         </p>
 
         <div className="grid grid-cols-2 gap-2 text-xs mb-5 bg-[#0A0F1E] p-3 rounded-lg border border-slate-800">
           <div>
-            <strong className="text-indigo-300">Canvas Engine:</strong>
-            <p className="text-slate-400">Fabric.js v5 with infinite zoom</p>
+            <strong className="text-indigo-300">Canvas engine</strong>
+            <p className="text-slate-400">Fabric.js v5</p>
           </div>
           <div>
-            <strong className="text-indigo-300">Storage:</strong>
+            <strong className="text-indigo-300">Storage</strong>
             <p className="text-slate-400">IndexedDB & localStorage</p>
           </div>
           <div>
-            <strong className="text-indigo-300">Typography:</strong>
+            <strong className="text-indigo-300">Typography</strong>
             <p className="text-slate-400">Google Fonts + Custom TTF/OTF</p>
           </div>
           <div>
-            <strong className="text-indigo-300">Export:</strong>
-            <p className="text-slate-400">PNG, JPG, WebP, SVG, PDF</p>
+            <strong className="text-indigo-300">Export</strong>
+            <p className="text-slate-400">PSD, PNG, JPEG, WebP, SVG, PDF</p>
           </div>
         </div>
 
         <div className="flex items-center justify-between pt-2 border-t border-slate-800">
+          <a href="https://github.com/abhinav28birajdar/DesignBOX/releases" target="_blank" rel="noreferrer"
+            className="text-xs text-indigo-400 hover:underline">Release notes</a>
           {onOpenShortcuts ? (
             <button
               onClick={() => {

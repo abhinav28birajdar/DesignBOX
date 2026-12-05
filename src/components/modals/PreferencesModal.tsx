@@ -236,7 +236,7 @@ export default function PreferencesModal({ open, onClose }: PreferencesModalProp
                   </div>
                 </div>
                 <p className="text-slate-400 leading-relaxed text-xs">
-                  Version 1.0.0. A 100% browser-based photo & graphic design editor. No cloud backend, no subscriptions. Everything runs locally in your browser.
+                  Version 1.1.0. DesignBox processes your designs locally in your browser.
                 </p>
               </div>
             )}

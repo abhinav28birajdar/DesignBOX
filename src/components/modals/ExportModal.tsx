@@ -9,7 +9,7 @@ interface ExportModalProps {
   onClose: () => void;
 }
 
-type ExportFormat = "png" | "jpg" | "webp" | "pdf" | "svg";
+type ExportFormat = "png" | "jpg" | "webp" | "pdf" | "svg" | "psd";
 
 export default function ExportModal({ open, onClose }: ExportModalProps) {
   const canvas = useCanvasStore((state) => state.canvas);
@@ -25,6 +25,12 @@ export default function ExportModal({ open, onClose }: ExportModalProps) {
     const background = canvas.backgroundColor;
     const name = filename.trim() || "designbox-export";
     try {
+      if (format === "psd") {
+        const { exportPsd } = await import("@/utils/psdFiles");
+        saveAs(await exportPsd(canvas), `${name}.psd`);
+        onClose();
+        return;
+      }
       if (format === "svg") {
         const svgViewport = canvas.svgViewportTransformation;
         let svgString: string;
@@ -78,8 +84,8 @@ export default function ExportModal({ open, onClose }: ExportModalProps) {
           {/* Format Tabs */}
           <div>
             <label className="mb-2 block text-xs font-semibold">Format</label>
-            <div className="grid grid-cols-5 gap-2">
-              {(["png", "jpg", "webp", "pdf", "svg"] as ExportFormat[]).map((fmt) => (
+            <div className="grid grid-cols-6 gap-2">
+              {(["png", "jpg", "webp", "pdf", "svg", "psd"] as ExportFormat[]).map((fmt) => (
                 <button
                   key={fmt}
                   onClick={() => setFormat(fmt)}
@@ -142,8 +148,10 @@ export default function ExportModal({ open, onClose }: ExportModalProps) {
             </label>
           )}
 
-          {/* Scale */}
-          <div>
+          {format === "psd" && (
+            <p className="text-xs text-[var(--text-secondary)]">PSD export keeps top-level layers as pixels at document size.</p>
+          )}
+          {format !== "psd" && format !== "svg" && <div>
             <label className="mb-2 block text-xs font-semibold">Scale</label>
             <select
               value={multiplier}
@@ -157,7 +165,7 @@ export default function ExportModal({ open, onClose }: ExportModalProps) {
               <option value={3}>3x</option>
               <option value={4}>4x</option>
             </select>
-          </div>
+          </div>}
 
           {/* Filename */}
           <div>
