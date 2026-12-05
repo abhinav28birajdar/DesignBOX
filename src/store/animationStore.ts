@@ -124,7 +124,11 @@ export const useAnimationStore = create<AnimationState>((set, get) => ({
 
   setCurrentTime: (time) => set({ currentTime: time }),
   setPlaying: (playing) => set({ isPlaying: playing }),
-  setDuration: (duration) => set({ duration }),
+  setDuration: (duration) => {
+    if (!Number.isFinite(duration)) return;
+    const next = Math.max(100, Math.min(60_000, duration));
+    set((state) => ({ duration: next, currentTime: Math.min(state.currentTime, next) }));
+  },
   selectKeyframe: (keyframeId) => set({ selectedKeyframeId: keyframeId }),
 
   getTrackForObject: (objectId) => {
@@ -137,7 +141,7 @@ export const useAnimationStore = create<AnimationState>((set, get) => ({
     const track = state.tracks.find((t) => t.id === trackId);
     if (!track || track.keyframes.length === 0) return undefined;
 
-    const keyframes = track.keyframes.sort((a, b) => a.time - b.time);
+    const keyframes = [...track.keyframes].sort((a, b) => a.time - b.time);
 
     // Find keyframes before and after timeMs
     let before: Keyframe | undefined;
@@ -151,7 +155,7 @@ export const useAnimationStore = create<AnimationState>((set, get) => ({
     const propKey = property as keyof Keyframe["properties"];
 
     if (!before || !after) {
-      return before?.properties[propKey] || after?.properties[propKey];
+      return before?.properties[propKey] ?? after?.properties[propKey];
     }
 
     if (before.time === after.time) {

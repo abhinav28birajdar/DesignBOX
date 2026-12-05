@@ -570,6 +570,7 @@ export default function TopMenuBar({
         </button>
         <button
           onClick={onExport}
+          aria-label="Export"
           className="rounded bg-indigo-600 hover:bg-indigo-500 text-white font-medium px-3 py-1 text-xs transition shadow-md shadow-indigo-600/30 flex items-center gap-1.5"
         >
           <span>Export</span>

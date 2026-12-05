@@ -1,14 +1,14 @@
 import { useMemo, useState } from "react";
 import { presets } from "@/utils/presets";
-import { useProjectStore } from "@/store/projectStore";
+import type { ProjectTab } from "@/types";
 
 interface NewProjectModalProps {
   open: boolean;
   onClose: () => void;
+  onCreate: (tab: ProjectTab) => void;
 }
 
-export default function NewProjectModal({ open, onClose }: NewProjectModalProps) {
-  const openTab = useProjectStore((state) => state.openTab);
+export default function NewProjectModal({ open, onClose, onCreate }: NewProjectModalProps) {
   const [name, setName] = useState("Untitled");
   const [width, setWidth] = useState(1920);
   const [height, setHeight] = useState(1080);
@@ -30,7 +30,7 @@ export default function NewProjectModal({ open, onClose }: NewProjectModalProps)
 
   const handleCreate = () => {
     const multiplier = unitMultipliers[unit];
-    openTab({
+    onCreate({
       id: crypto.randomUUID(),
       name,
       width: Math.round(width * multiplier),

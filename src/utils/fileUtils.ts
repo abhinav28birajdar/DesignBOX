@@ -1,111 +1,98 @@
-import localforage from 'localforage';
+import localforage from "localforage";
+import { fabric } from "fabric";
+import { useCanvasStore } from "@/store/canvasStore";
+import { useArtboardsStore } from "@/store/artboardsStore";
+import { useAnimationStore, type AnimationTrack } from "@/store/animationStore";
+import { useNotesStore, type NoteItem } from "@/store/notesStore";
+import type { Project, ProjectTab } from "@/types";
+import type { Artboard } from "@/utils/artboardUtils";
 
-export interface DesignBoxProject {
-  app: string;
-  version: string;
-  name: string;
-  created: string;
-  modified: string;
-  canvas: {
-    width: number;
-    height: number;
-    background: string;
-    dpi: number;
-    units: 'px' | 'cm' | 'mm' | 'in';
+export interface SavedProject extends Project {
+  artboards?: Artboard[];
+  notes?: NoteItem[];
+  animation?: { tracks: AnimationTrack[]; duration: number };
+}
+
+export const recoveryKey = "designbox_autosave";
+export const canvasProperties = ["data", "globalCompositeOperation", "name", "id"];
+
+export function serializeProject(canvas: fabric.Canvas, tab: ProjectTab): SavedProject {
+  const timestamp = new Date().toISOString();
+  const { tracks, duration } = useAnimationStore.getState();
+  return {
+    app: "DesignBox",
+    version: "1.1",
+    name: tab.name,
+    created: timestamp,
+    modified: timestamp,
+    width: canvas.getWidth(),
+    height: canvas.getHeight(),
+    dpi: tab.dpi,
+    background: typeof canvas.backgroundColor === "string" ? canvas.backgroundColor : tab.background,
+    fabricJSON: canvas.toJSON(canvasProperties),
+    guides: useCanvasStore.getState().guides,
+    artboards: useArtboardsStore.getState().artboards,
+    notes: useNotesStore.getState().notes,
+    animation: { tracks, duration },
   };
-  fabricJSON: any;
 }
 
-// Save project to IndexedDB
-export async function saveProject(
-  projectName: string,
-  fabricJSON: any,
-  metadata: {
-    width: number;
-    height: number;
-    background: string;
-    dpi?: number;
-    units?: string;
-  }
-): Promise<string> {
-  const projectId = `project_${Date.now()}`;
-  const project: DesignBoxProject = {
-    app: 'DesignBox',
-    version: '1.0.0',
-    name: projectName,
-    created: new Date().toISOString(),
-    modified: new Date().toISOString(),
-    canvas: {
-      width: metadata.width,
-      height: metadata.height,
-      background: metadata.background,
-      dpi: metadata.dpi || 72,
-      units: (metadata.units as any) || 'px',
-    },
-    fabricJSON,
+export function readProject(value: unknown, filename = "Untitled"): SavedProject {
+  if (!value || typeof value !== "object") throw new Error("Invalid DesignBox project.");
+  const project = value as Partial<SavedProject> & {
+    canvas?: { width?: number; height?: number; dpi?: number; background?: string };
   };
-
-  await localforage.setItem(projectId, project);
-  return projectId;
-}
-
-// Load project from IndexedDB
-export async function loadProject(projectId: string): Promise<DesignBoxProject | null> {
-  try {
-    const project = await localforage.getItem<DesignBoxProject>(projectId);
-    return project;
-  } catch (error) {
-    console.error('Failed to load project:', error);
-    return null;
+  if (!Array.isArray(project.fabricJSON?.objects) || (project.app && project.app !== "DesignBox")) {
+    throw new Error("The file does not contain a DesignBox canvas.");
   }
+  const dimension = (value: unknown, fallback: number) =>
+    typeof value === "number" && Number.isFinite(value) && value >= 1 && value <= 32767
+      ? Math.round(value)
+      : fallback;
+
+  return {
+    ...project,
+    app: "DesignBox",
+    version: "1.1",
+    name: typeof project.name === "string" && project.name.trim() ? project.name : filename,
+    created: project.created ?? new Date().toISOString(),
+    modified: project.modified ?? new Date().toISOString(),
+    width: dimension(project.width ?? project.canvas?.width, 1920),
+    height: dimension(project.height ?? project.canvas?.height, 1080),
+    dpi: dimension(project.dpi ?? project.canvas?.dpi, 72),
+    background: project.background ?? project.canvas?.background ?? project.fabricJSON.background ?? "#ffffff",
+    fabricJSON: project.fabricJSON,
+  };
 }
 
-// List all projects
-export async function listProjects(): Promise<Array<{ id: string; name: string; modified: string }>> {
-  try {
-    const projects: Array<{ id: string; name: string; modified: string }> = [];
-    await localforage.iterate((value: DesignBoxProject, key: string | null) => {
-      if (key?.startsWith('project_')) {
-        projects.push({
-          id: key,
-          name: value.name,
-          modified: value.modified,
-        });
+export async function readImage(file: File): Promise<fabric.Image> {
+  const dataUrl = await new Promise<string>((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result));
+    reader.onerror = () => reject(new Error("The image file could not be read."));
+    reader.readAsDataURL(file);
+  });
+  return new Promise((resolve, reject) => {
+    fabric.Image.fromURL(dataUrl, (image) => {
+      if (!image?.width || !image.height) {
+        reject(new Error("The browser could not decode this image."));
+        return;
       }
+      image.set({ data: { name: file.name, layerType: "image" } });
+      resolve(image);
     });
-    return projects.sort((a, b) => 
-      new Date(b.modified).getTime() - new Date(a.modified).getTime()
-    );
-  } catch (error) {
-    console.error('Failed to list projects:', error);
-    return [];
-  }
+  });
 }
 
-// Download canvas as image
-export async function downloadCanvasImage(
-  canvas: any,
-  filename: string,
-  format: 'png' | 'jpg' | 'webp' = 'png',
-  quality: number = 0.92,
-  multiplier: number = 1
-): Promise<void> {
-  try {
-    const dataURL = canvas.toDataURL({
-      format: format === 'jpg' ? 'jpeg' : format,
-      quality,
-      multiplier,
-      enableRetinaScaling: false,
-    });
-
-    const link = document.createElement('a');
-    link.href = dataURL;
-    link.download = `${filename}.${format}`;
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
-  } catch (error) {
-    console.error('Failed to download canvas:', error);
-    throw error;
-  }
+export async function listProjects(): Promise<Array<{ id: string; project: SavedProject }>> {
+  const projects: Array<{ id: string; project: SavedProject }> = [];
+  await localforage.iterate((value: unknown, key: string) => {
+    if (key !== recoveryKey && !key.startsWith("project_")) return;
+    try {
+      projects.push({ id: key, project: readProject(value) });
+    } catch {
+      // Skip unreadable entries while keeping the rest of the local library.
+    }
+  });
+  return projects.sort((a, b) => Date.parse(b.project.modified) - Date.parse(a.project.modified));
 }

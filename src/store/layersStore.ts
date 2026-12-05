@@ -48,17 +48,20 @@ export const useLayersStore = create<LayersState>((set, get) => ({
   selectedId: null,
   syncFromCanvas: (canvas) => {
     const objects = canvas.getObjects();
+    const assigned = new Set<string>();
     const layers = objects
       .map((obj, index) => {
         const existing = get().layers.find((layer) => layer.id === (obj.data?.layerId as string));
-        const id = existing?.id || crypto.randomUUID();
+        const savedId = obj.data?.layerId as string | undefined;
+        const id = savedId && !assigned.has(savedId) ? savedId : crypto.randomUUID();
+        assigned.add(id);
         obj.set("data", { ...(obj.data || {}), layerId: id });
         return {
           id,
-          name: existing?.name || `${obj.type || "layer"} ${index + 1}`,
+          name: (obj.data?.name as string) || existing?.name || `${obj.type || "layer"} ${index + 1}`,
           type: mapType(obj),
           visible: obj.visible ?? true,
-          locked: obj.selectable === false,
+          locked: obj.data?.locked === true,
           opacity: Math.round((obj.opacity ?? 1) * 100),
           blendMode: mapBlend(obj.globalCompositeOperation),
           object: obj,
@@ -89,7 +92,11 @@ export const useLayersStore = create<LayersState>((set, get) => ({
     }),
   selectLayer: (id) => set({ selectedId: id }),
   renameLayer: (id, name) =>
-    set((state) => ({ layers: state.layers.map((layer) => (layer.id === id ? { ...layer, name } : layer)) })),
+    set((state) => ({ layers: state.layers.map((layer) => {
+      if (layer.id !== id) return layer;
+      layer.object.set("data", { ...layer.object.data, name });
+      return { ...layer, name };
+    }) })),
   setVisibility: (id, visible) =>
     set((state) => ({
       layers: state.layers.map((layer) => {
@@ -104,6 +111,7 @@ export const useLayersStore = create<LayersState>((set, get) => ({
         if (layer.id !== id) return layer;
         layer.object.set("selectable", !locked);
         layer.object.set("evented", !locked);
+        layer.object.set("data", { ...layer.object.data, locked });
         return { ...layer, locked };
       }),
     })),

@@ -1,39 +1,24 @@
 import { useEffect } from "react";
-import localforage from "localforage";
-import { useCanvasStore } from "@/store/canvasStore";
+import { saveRecovery } from "@/hooks/useFileHandler";
+import { usePreferenceStore } from "@/store/preferenceStore";
 
 export const useAutoSave = () => {
-  const canvas = useCanvasStore((state) => state.canvas);
+  const autoRecovery = usePreferenceStore((state) => state.autoRecovery);
+  const intervalSeconds = usePreferenceStore((state) => state.autoSaveInterval);
 
   useEffect(() => {
-    if (!canvas) return;
-
-    const save = async () => {
-      const payload = {
-        app: "DesignBox",
-        version: "1.0",
-        modified: new Date().toISOString(),
-        fabricJSON: canvas.toJSON(["data", "globalCompositeOperation"]),
-      };
-      await localforage.setItem("designbox_autosave", payload);
-    };
-
-    const interval = window.setInterval(save, 60000);
-    const unload = () => {
-      void save();
-    };
+    if (!autoRecovery) return;
+    const save = () => { void saveRecovery().catch(() => undefined); };
     const visibility = () => {
-      if (document.visibilityState === "hidden") {
-        void save();
-      }
+      if (document.visibilityState === "hidden") save();
     };
-
-    window.addEventListener("beforeunload", unload);
+    const interval = window.setInterval(save, intervalSeconds * 1000);
+    window.addEventListener("pagehide", save);
     document.addEventListener("visibilitychange", visibility);
     return () => {
       window.clearInterval(interval);
-      window.removeEventListener("beforeunload", unload);
+      window.removeEventListener("pagehide", save);
       document.removeEventListener("visibilitychange", visibility);
     };
-  }, [canvas]);
+  }, [autoRecovery, intervalSeconds]);
 };

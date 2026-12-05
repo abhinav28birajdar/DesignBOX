@@ -4,6 +4,7 @@ import type { RulerUnit, SnapSettings } from "@/types";
 
 interface CanvasState {
   canvas: fabric.Canvas | null;
+  documentId: string | null;
   zoom: number;
   pan: { x: number; y: number };
   gridVisible: boolean;
@@ -23,7 +24,7 @@ interface CanvasState {
   snapSettings: SnapSettings;
 
   // Actions
-  setCanvas: (canvas: fabric.Canvas | null) => void;
+  setCanvas: (canvas: fabric.Canvas | null, documentId?: string) => void;
   setZoom: (zoom: number) => void;
   setPan: (x: number, y: number) => void;
   toggleGrid: () => void;
@@ -58,6 +59,7 @@ const DEFAULT_SNAP_SETTINGS: SnapSettings = {
 
 export const useCanvasStore = create<CanvasState>((set) => ({
   canvas: null,
+  documentId: null,
   zoom: 100,
   pan: { x: 0, y: 0 },
   gridVisible: false,
@@ -77,8 +79,8 @@ export const useCanvasStore = create<CanvasState>((set) => ({
   snapSettings: DEFAULT_SNAP_SETTINGS,
 
   // Original actions
-  setCanvas: (canvas) => set({ canvas }),
-  setZoom: (zoom) => set({ zoom: Math.max(10, Math.min(25600, zoom)) }),
+  setCanvas: (canvas, documentId) => set({ canvas, documentId: documentId ?? null }),
+  setZoom: (zoom) => set({ zoom: Math.max(10, Math.min(3200, zoom)) }),
   setPan: (x, y) => set({ pan: { x, y } }),
   toggleGrid: () => set((state) => ({ gridVisible: !state.gridVisible })),
   setGridSize: (value) => set({ gridSize: Math.max(2, value) }),

@@ -6,8 +6,8 @@ export const activateMoveTool = ({ canvas }: ToolContext): void => {
   clearTemporaryObjects(canvas);
   canvas.selection = true;
   canvas.forEachObject((obj) => {
-    obj.selectable = true;
-    obj.evented = true;
+    obj.selectable = obj.data?.locked !== true;
+    obj.evented = obj.data?.locked !== true;
   });
   canvas.defaultCursor = "default";
 };

@@ -31,7 +31,7 @@ export default function SplashScreen({ visible }: SplashScreenProps) {
       }}
     >
       <div className="flex flex-col items-center gap-3">
-        <img src="/designbox-logo.svg" alt="DesignBox" className="h-12 w-12 rounded-md" />
+        <img src={`${import.meta.env.BASE_URL}designbox-logo.svg`} alt="DesignBox" className="h-12 w-12 rounded-md" />
         <div className="text-xl font-semibold text-indigo-300">DesignBox</div>
         <div className="text-xs tracking-wide text-slate-400">Design Without Limits</div>
       </div>

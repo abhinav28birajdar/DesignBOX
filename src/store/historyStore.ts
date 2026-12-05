@@ -1,4 +1,5 @@
 import { create } from "zustand";
+import { usePreferenceStore } from "./preferenceStore";
 
 export interface HistoryEntry {
   id: string;
@@ -10,6 +11,7 @@ export interface HistoryEntry {
 interface HistoryState {
   past: HistoryEntry[];
   future: HistoryEntry[];
+  restoring: boolean;
   push: (json: string, label: string) => void;
   jumpTo: (id: string) => HistoryEntry | null;
   undo: () => HistoryEntry | null;
@@ -20,15 +22,17 @@ interface HistoryState {
 export const useHistoryStore = create<HistoryState>((set, get) => ({
   past: [],
   future: [],
+  restoring: false,
   push: (json, label) =>
     set((state) => {
+      if (state.restoring || state.past[state.past.length - 1]?.json === json) return state;
       const entry: HistoryEntry = {
         id: crypto.randomUUID(),
         label,
         json,
         createdAt: Date.now(),
       };
-      const capped = [...state.past, entry].slice(-50);
+      const capped = [...state.past, entry].slice(-usePreferenceStore.getState().historyLimit);
       return { past: capped, future: [] };
     }),
   jumpTo: (id) => {
@@ -42,7 +46,7 @@ export const useHistoryStore = create<HistoryState>((set, get) => ({
 
     set({
       past: nextPast,
-      future: [...movedToFuture.reverse(), ...state.future],
+      future: [...movedToFuture, ...state.future],
     });
 
     return target;
@@ -63,7 +67,7 @@ export const useHistoryStore = create<HistoryState>((set, get) => ({
     if (state.future.length === 0) return null;
     const next = state.future[0];
     set({
-      past: [...state.past, next].slice(-50),
+      past: [...state.past, next].slice(-usePreferenceStore.getState().historyLimit),
       future: state.future.slice(1),
     });
     return next;

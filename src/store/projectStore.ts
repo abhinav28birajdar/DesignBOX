@@ -30,5 +30,8 @@ export const useProjectStore = create<ProjectState>((set) => ({
     }),
   setActiveTab: (id) => set({ activeTabId: id }),
   markModified: (id, modified) =>
-    set((state) => ({ tabs: state.tabs.map((tab) => (tab.id === id ? { ...tab, modified } : tab)) })),
+    set((state) => {
+      if (!state.tabs.some((tab) => tab.id === id && tab.modified !== modified)) return state;
+      return { tabs: state.tabs.map((tab) => (tab.id === id ? { ...tab, modified } : tab)) };
+    }),
 }));

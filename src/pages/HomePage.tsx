@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { motion } from "framer-motion";
 import { useProjectStore } from "@/store/projectStore";
+import { listProjects, recoveryKey } from "@/utils/fileUtils";
 import type { ProjectTab } from "@/types";
 
 interface RecentProject {
@@ -14,6 +15,7 @@ interface RecentProject {
 interface HomePageProps {
   onNewProject: (tab: ProjectTab) => void;
   onOpenProject: (id: string) => void;
+  onOpenFile: (file: File) => void;
 }
 
 const createNewTab = (name = "Untitled", width = 1920, height = 1080, background = "#ffffff"): ProjectTab => ({
@@ -26,18 +28,20 @@ const createNewTab = (name = "Untitled", width = 1920, height = 1080, background
   modified: false,
 });
 
-export default function HomePage({ onNewProject, onOpenProject }: HomePageProps) {
+export default function HomePage({ onNewProject, onOpenProject, onOpenFile }: HomePageProps) {
   const [recentProjects, setRecentProjects] = useState<RecentProject[]>([]);
+  const tabs = useProjectStore((state) => state.tabs);
 
   useEffect(() => {
-    const stored = localStorage.getItem("designbox_recent_projects");
-    if (stored) {
-      try {
-        setRecentProjects(JSON.parse(stored).slice(0, 6));
-      } catch {
-        console.error("Failed to load recent projects");
-      }
-    }
+    let active = true;
+    void listProjects().then((entries) => {
+      if (!active) return;
+      setRecentProjects(entries.slice(0, 6).map(({ id, project }) => ({
+        id, name: id === recoveryKey ? `Recover ${project.name}` : project.name,
+        timestamp: Date.parse(project.modified), width: project.width, height: project.height,
+      })));
+    }).catch(() => undefined);
+    return () => { active = false; };
   }, []);
 
   const templates = [
@@ -59,7 +63,7 @@ export default function HomePage({ onNewProject, onOpenProject }: HomePageProps)
   };
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-slate-900 via-slate-800 to-slate-900 text-white overflow-auto">
+    <div className="h-full bg-gradient-to-br from-slate-900 via-slate-800 to-slate-900 text-white overflow-auto">
       {/* Header */}
       <motion.div
         initial={{ opacity: 0, y: -20 }}
@@ -100,30 +104,10 @@ export default function HomePage({ onNewProject, onOpenProject }: HomePageProps)
               onClick={() => {
                 const input = document.createElement("input");
                 input.type = "file";
-                input.accept = ".designbox,.json";
-                input.onchange = (e) => {
-                  const file = (e.target as HTMLInputElement).files?.[0];
-                  if (file) {
-                    const reader = new FileReader();
-                    reader.onload = () => {
-                      try {
-                        const data = JSON.parse(reader.result as string);
-                        const newTab: ProjectTab = {
-                          id: crypto.randomUUID(),
-                          name: file.name.replace(/\.[^.]*$/, ""),
-                          width: data.width || 1920,
-                          height: data.height || 1080,
-                          dpi: data.dpi || 72,
-                          background: data.background || "#ffffff",
-                          modified: false,
-                        };
-                        onOpenProject(newTab.id);
-                      } catch {
-                        alert("Failed to open project");
-                      }
-                    };
-                    reader.readAsText(file);
-                  }
+                input.accept = "image/*,.designbox,.json";
+                input.onchange = () => {
+                  const file = input.files?.[0];
+                  if (file) onOpenFile(file);
                 };
                 input.click();
               }}
@@ -131,12 +115,26 @@ export default function HomePage({ onNewProject, onOpenProject }: HomePageProps)
             >
               <div className="relative z-10">
                 <div className="text-2xl font-bold mb-2">📂 Open Project</div>
-                <p className="text-slate-300">Open an existing project file</p>
+                <p className="text-slate-300">Open an image or DesignBox project</p>
               </div>
               <div className="absolute inset-0 bg-gradient-to-r from-slate-800 to-slate-700 opacity-0 transition group-hover:opacity-100" />
             </button>
           </div>
         </motion.section>
+
+        {tabs.length > 0 && (
+          <section className="mb-12">
+            <h2 className="mb-4 text-2xl font-bold">Open projects</h2>
+            <div className="flex flex-wrap gap-2">
+              {tabs.map((tab) => (
+                <button key={tab.id} className="rounded bg-slate-800 px-4 py-2 hover:bg-slate-700"
+                  onClick={() => onOpenProject(tab.id)}>
+                  {tab.name}
+                </button>
+              ))}
+            </div>
+          </section>
+        )}
 
         {/* Templates */}
         <motion.section

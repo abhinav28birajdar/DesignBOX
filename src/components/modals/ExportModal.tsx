@@ -1,7 +1,8 @@
 import { useState } from "react";
 import { saveAs } from "file-saver";
-import { jsPDF } from "jspdf";
 import { useCanvasStore } from "@/store/canvasStore";
+import { useNotificationStore } from "@/store/notificationStore";
+import { canvasToBlob, renderDocument } from "@/utils/exportUtils";
 
 interface ExportModalProps {
   open: boolean;
@@ -21,47 +22,48 @@ export default function ExportModal({ open, onClose }: ExportModalProps) {
   const handleExport = async () => {
     if (!canvas) return;
 
+    const background = canvas.backgroundColor;
+    const name = filename.trim() || "designbox-export";
     try {
       if (format === "svg") {
-        const svgString = canvas.toSVG();
+        const svgViewport = canvas.svgViewportTransformation;
+        let svgString: string;
+        try {
+          canvas.svgViewportTransformation = false;
+          svgString = canvas.toSVG();
+        } finally {
+          canvas.svgViewportTransformation = svgViewport;
+        }
         const blob = new Blob([svgString], { type: "image/svg+xml;charset=utf-8" });
-        saveAs(blob, `${filename}.svg`);
+        saveAs(blob, `${name}.svg`);
         onClose();
         return;
       }
 
+      const outputBackground = format === "png" && transparent ? "" :
+        format === "jpg" || format === "png" ? (background || "#ffffff") : background;
+      const output = renderDocument(canvas, multiplier, undefined, outputBackground);
+
       if (format === "pdf") {
-        const dataURL = canvas.toDataURL({
-          format: "png",
-          multiplier,
-          enableRetinaScaling: false,
-        });
-        const w = canvas.getWidth() * multiplier;
-        const h = canvas.getHeight() * multiplier;
+        const { jsPDF } = await import("jspdf");
+        const { width: w, height: h } = output;
         const orientation = w > h ? "landscape" : "portrait";
         const pdf = new jsPDF({
           orientation,
           unit: "px",
           format: [w, h],
         });
-        pdf.addImage(dataURL, "PNG", 0, 0, w, h);
-        pdf.save(`${filename}.pdf`);
+        pdf.addImage(output, "PNG", 0, 0, w, h);
+        pdf.save(`${name}.pdf`);
         onClose();
         return;
       }
 
-      const dataURL = canvas.toDataURL({
-        format: format === "jpg" ? "jpeg" : format,
-        quality: quality / 100,
-        multiplier,
-        enableRetinaScaling: false,
-      });
-
-      saveAs(dataURL, `${filename}.${format}`);
+      const mime = format === "jpg" ? "image/jpeg" : `image/${format}`;
+      saveAs(await canvasToBlob(output, mime, quality / 100), `${name}.${format}`);
       onClose();
     } catch (error) {
-      console.error("Export failed:", error);
-      alert("Export failed: " + String(error));
+      useNotificationStore.getState().addToast(error instanceof Error ? error.message : "Export failed.", "error");
     }
   };
 

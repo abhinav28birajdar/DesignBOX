@@ -1,32 +1,38 @@
-import { saveAs } from "file-saver";
-import html2canvas from "html2canvas";
-import { jsPDF } from "jspdf";
 import type { fabric } from "fabric";
 
-export const exportRaster = async (
-  canvas: fabric.Canvas,
-  format: "png" | "jpg" | "webp",
-  quality: number,
-  multiplier = 1
-): Promise<void> => {
-  const mime = format === "jpg" ? "jpeg" : format;
-  const url = canvas.toDataURL({
-    format: mime,
-    quality: Math.max(0.1, Math.min(1, quality / 100)),
-    multiplier,
-  });
-  saveAs(url, `designbox-export.${format === "jpg" ? "jpg" : format}`);
-};
+export function renderDocument(
+  canvas: fabric.StaticCanvas,
+  scale = 1,
+  crop?: { left: number; top: number; width: number; height: number },
+  background = canvas.backgroundColor,
+): HTMLCanvasElement {
+  const before = {
+    viewportTransform: canvas.viewportTransform,
+    backgroundColor: canvas.backgroundColor,
+    width: canvas.getWidth(), height: canvas.getHeight(),
+    enableRetinaScaling: canvas.enableRetinaScaling,
+  };
+  try {
+    canvas.viewportTransform = [1, 0, 0, 1, 0, 0];
+    canvas.backgroundColor = background;
+    return canvas.toCanvasElement(scale, crop);
+  } finally {
+    Object.assign(canvas, before);
+    canvas.calcViewportBoundaries();
+  }
+}
 
-export const exportSvg = (canvas: fabric.Canvas): void => {
-  const blob = new Blob([canvas.toSVG()], { type: "image/svg+xml;charset=utf-8" });
-  saveAs(blob, "designbox-export.svg");
-};
+export function canvasToBlob(canvas: HTMLCanvasElement, type = "image/png", quality?: number): Promise<Blob> {
+  return new Promise((resolve, reject) => canvas.toBlob((blob) => {
+    if (blob?.type === type) resolve(blob);
+    else reject(new Error(`This browser could not encode ${type}.`));
+  }, type, quality));
+}
 
-export const exportPdf = async (element: HTMLElement): Promise<void> => {
-  const snap = await html2canvas(element, { backgroundColor: null });
-  const img = snap.toDataURL("image/png");
-  const pdf = new jsPDF({ unit: "px", format: [snap.width, snap.height] });
-  pdf.addImage(img, "PNG", 0, 0, snap.width, snap.height);
-  pdf.save("designbox-export.pdf");
-};
+export async function zipFiles(files: Record<string, Uint8Array>): Promise<Blob> {
+  const { zip } = await import("fflate");
+  return new Promise((resolve, reject) => zip(files, { level: 0 }, (error, data) => {
+    if (error) reject(error);
+    else resolve(new Blob([new Uint8Array(data)], { type: "application/zip" }));
+  }));
+}

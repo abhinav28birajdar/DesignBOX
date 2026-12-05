@@ -66,6 +66,12 @@ code,
   border: 1px solid var(--border);
 }
 
+.canvas-paper {
+  background-color: #e5e7eb;
+  background-image: conic-gradient(#b9c0cb 25%, transparent 0 50%, #b9c0cb 0 75%, transparent 0);
+  background-size: 16px 16px;
+}
+
 .surface {
   background: var(--bg-surface);
   border: 1px solid var(--border);

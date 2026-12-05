@@ -1,4 +1,5 @@
-import { useEffect } from "react";
+import { useEffect, useRef, useState, type DragEvent } from "react";
+import localforage from "localforage";
 import CanvasEngine from "@/canvas/CanvasEngine";
 import SelectionManager from "@/canvas/SelectionManager";
 import TopMenuBar from "@/components/layout/TopMenuBar";
@@ -31,7 +32,9 @@ import { useHistory } from "@/hooks/useHistory";
 import { useLayersStore } from "@/store/layersStore";
 import type { fabric } from "fabric";
 import type { ProjectTab } from "@/types";
-import { useState } from "react";
+import { useHistoryStore, type HistoryEntry } from "@/store/historyStore";
+import { useNotificationStore } from "@/store/notificationStore";
+import { canvasProperties, readImage, readProject, type SavedProject } from "@/utils/fileUtils";
 import ContextMenu from "@/components/overlays/ContextMenu";
 import ToastContainer from "@/components/overlays/ToastContainer";
 import HomePage from "@/pages/HomePage";
@@ -39,6 +42,8 @@ import HomePage from "@/pages/HomePage";
 export default function App() {
   const [showSplash, setShowSplash] = useState(true);
   const [isOnHomePage, setIsOnHomePage] = useState(true);
+  const documents = useRef(new Map<string, SavedProject>()).current;
+  const histories = useRef(new Map<string, { past: HistoryEntry[]; future: HistoryEntry[] }>()).current;
 
   const theme = useUiStore((state) => state.theme);
   const setTheme = useUiStore((state) => state.setTheme);
@@ -72,7 +77,7 @@ export default function App() {
   const clearGuides = useCanvasStore((state) => state.clearGuides);
   const syncFromCanvas = useLayersStore((state) => state.syncFromCanvas);
 
-  const { openImage, openProjectJson, saveProject, saveAsProject } = useFileHandler();
+  const { saveProject, saveAsProject } = useFileHandler();
   const { undo, redo } = useHistory();
   useAutoSave();
 
@@ -86,18 +91,45 @@ export default function App() {
     document.documentElement.classList.add(theme);
   }, [theme]);
 
-  const handleNewProject = (tab: ProjectTab) => {
+  const handleNewProject = (tab: ProjectTab, project?: SavedProject) => {
+    if (useHistoryStore.getState().restoring) return;
+    if (useProjectStore.getState().tabs.length >= 10) {
+      useNotificationStore.getState().addToast("Close a project tab before opening another.", "warning");
+      return;
+    }
+    if (project) documents.set(tab.id, project);
     openTab(tab);
     setIsOnHomePage(false);
   };
 
-  const handleOpenProject = (id: string) => {
-    setActiveTab(id);
-    setIsOnHomePage(false);
+  const openDocument = (project: SavedProject, id: string = crypto.randomUUID()) => {
+    if (useProjectStore.getState().tabs.some((tab) => tab.id === id)) {
+      setActiveTab(id);
+      setIsOnHomePage(false);
+      return;
+    }
+    handleNewProject({
+      id, name: project.name, width: project.width, height: project.height,
+      dpi: project.dpi, background: project.background, modified: false,
+    }, project);
+  };
+
+  const handleOpenProject = async (key: string) => {
+    if (useProjectStore.getState().tabs.some((tab) => tab.id === key)) {
+      setActiveTab(key);
+      setIsOnHomePage(false);
+      return;
+    }
+    try {
+      const project = readProject(await localforage.getItem(key));
+      openDocument(project, key.startsWith("project_") ? key.slice(8) : undefined);
+    } catch {
+      useNotificationStore.getState().addToast("This local project could not be opened.", "error");
+    }
   };
 
   const handleBackToHome = () => {
-    setIsOnHomePage(true);
+    if (!useHistoryStore.getState().restoring) setIsOnHomePage(true);
   };
 
   const activeTab = tabs.find((tab) => tab.id === activeTabId) || tabs[0];
@@ -133,13 +165,42 @@ export default function App() {
   });
 
   const openAny = async (file: File) => {
-    if (file.name.endsWith(".designbox") || file.name.endsWith(".json")) {
-      await openProjectJson(file);
-      setIsOnHomePage(false);
+    const name = file.name.replace(/\.[^.]+$/, "");
+    try {
+      if (/\.(designbox|json)$/i.test(file.name)) {
+        openDocument(readProject(JSON.parse(await file.text()), name));
+        return;
+      }
+      const image = await readImage(file);
+      openDocument(readProject({
+        name, width: image.width, height: image.height, background: "",
+        fabricJSON: { objects: [image.toObject(canvasProperties)] },
+      }));
+    } catch (error) {
+      useNotificationStore.getState().addToast(error instanceof SyntaxError ? "This project contains invalid JSON." :
+        error instanceof Error ? error.message : "Could not open this file.", "error");
+    }
+  };
+
+  const handleDrop = async (event: DragEvent<HTMLDivElement>) => {
+    const file = event.dataTransfer.files[0];
+    if (!file) return;
+    event.preventDefault();
+    if (!canvas || /\.(designbox|json)$/i.test(file.name)) {
+      await openAny(file);
       return;
     }
-    await openImage(file);
-    setIsOnHomePage(false);
+    const { x, y } = canvas.getPointer(event.nativeEvent);
+    try {
+      const image = await readImage(file);
+      if (useCanvasStore.getState().canvas !== canvas) return;
+      image.set({ left: x, top: y });
+      canvas.add(image);
+      canvas.setActiveObject(image);
+      canvas.requestRenderAll();
+    } catch {
+      useNotificationStore.getState().addToast("Could not add this image to the canvas.", "error");
+    }
   };
 
   if (showSplash) {
@@ -148,8 +209,14 @@ export default function App() {
 
   if (isOnHomePage) {
     return (
-      <div className={`h-screen w-screen ${theme}`}>
-        <HomePage onNewProject={handleNewProject} onOpenProject={handleOpenProject} />
+      <div className={`h-screen w-screen ${theme}`}
+        onDragOver={(event) => {
+          if (event.dataTransfer.types.includes("Files")) event.preventDefault();
+        }}
+        onDrop={handleDrop}
+      >
+        <HomePage onNewProject={handleNewProject} onOpenProject={handleOpenProject} onOpenFile={openAny} />
+        <ToastContainer />
       </div>
     );
   }
@@ -184,13 +251,19 @@ export default function App() {
           <button
             key={tab.id}
             className={`flex items-center gap-2 rounded px-3 py-1 text-xs ${tab.id === activeTabId ? "bg-indigo-600" : "bg-slate-700"}`}
-            onClick={() => setActiveTab(tab.id)}
+            onClick={() => {
+              if (!useHistoryStore.getState().restoring) setActiveTab(tab.id);
+            }}
           >
             <span>{tab.name}{tab.modified ? " *" : ""}</span>
             <span
               onClick={(e) => {
                 e.stopPropagation();
+                if (useHistoryStore.getState().restoring) return;
                 closeTab(tab.id);
+                documents.delete(tab.id);
+                histories.delete(tab.id);
+                if (tabs.length === 1) setIsOnHomePage(true);
               }}
             >
               x
@@ -206,19 +279,30 @@ export default function App() {
 
       <div className="flex flex-1 min-h-0 overflow-hidden">
         <LeftToolbar />
-        <div className="flex-1 relative overflow-hidden">
-          {activeTab ? <CanvasEngine width={activeTab.width} height={activeTab.height} /> : null}
+        <div className="flex-1 relative overflow-hidden"
+          onDragOver={(event) => {
+            if (event.dataTransfer.types.includes("Files")) event.preventDefault();
+          }}
+          onDrop={handleDrop}
+        >
+          {activeTab ? <CanvasEngine key={activeTab.id} tab={activeTab} documents={documents} histories={histories} /> : null}
           <SelectionManager />
           <ContextMenu />
         </div>
         <RightPanel />
       </div>
 
+      {showAnimationTimeline && (
+        <div className="h-52 shrink-0 overflow-hidden">
+          <AnimationTimelinePanel />
+        </div>
+      )}
       <BottomStatusBar />
 
       <NewProjectModal
         open={openNewProjectModal}
         onClose={() => setModal("newProject", false)}
+        onCreate={handleNewProject}
       />
 
       <ExportModal
@@ -254,11 +338,6 @@ export default function App() {
       <CanvasSizeModal open={openCanvasSizeModal} onClose={() => setModal("canvasSize", false)} />
       <LayerStylesModal open={openLayerStylesModal} onClose={() => setModal("layerStyle", false)} />
 
-      {showAnimationTimeline && (
-        <div className="fixed bottom-0 left-64 right-80 h-64 bg-[#111827] border-t border-[#2D3748] overflow-hidden">
-          <AnimationTimelinePanel />
-        </div>
-      )}
       <ToastContainer />
     </div>
   );

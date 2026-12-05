@@ -4,7 +4,14 @@ import { useCanvasStore } from "@/store/canvasStore";
 import { useToolStore } from "@/store/toolStore";
 import { useColorStore } from "@/store/colorStore";
 import { useLayersStore } from "@/store/layersStore";
-import { useHistory } from "@/hooks/useHistory";
+import { useHistoryStore, type HistoryEntry } from "@/store/historyStore";
+import { useArtboardsStore } from "@/store/artboardsStore";
+import { useAnimationStore } from "@/store/animationStore";
+import { useNotesStore } from "@/store/notesStore";
+import { useProjectStore } from "@/store/projectStore";
+import { useNotificationStore } from "@/store/notificationStore";
+import { canvasProperties, serializeProject, type SavedProject } from "@/utils/fileUtils";
+import type { ProjectTab } from "@/types";
 import GridOverlay from "@/canvas/GridOverlay";
 import { wireCanvasEvents } from "@/canvas/CanvasEvents";
 import { activateMoveTool } from "@/tools/MoveTool";
@@ -32,16 +39,17 @@ import RulerVertical from "@/canvas/RulerVertical";
 import GuideOverlay from "@/components/overlays/GuideOverlay";
 
 interface CanvasEngineProps {
-  width: number;
-  height: number;
+  tab: ProjectTab;
+  documents: Map<string, SavedProject>;
+  histories: Map<string, { past: HistoryEntry[]; future: HistoryEntry[] }>;
 }
 
-export default function CanvasEngine({ width, height }: CanvasEngineProps) {
+export default function CanvasEngine({ tab, documents, histories }: CanvasEngineProps) {
+  const { width, height } = tab;
+  const initialTab = useRef(tab);
   const hostRef = useRef<HTMLCanvasElement | null>(null);
   const wrapperRef = useRef<HTMLDivElement | null>(null);
 
-  const setCanvas = useCanvasStore((state) => state.setCanvas);
-  const setZoom = useCanvasStore((state) => state.setZoom);
   const zoom = useCanvasStore((state) => state.zoom);
   const gridVisible = useCanvasStore((state) => state.gridVisible);
   const gridSize = useCanvasStore((state) => state.gridSize);
@@ -53,27 +61,27 @@ export default function CanvasEngine({ width, height }: CanvasEngineProps) {
   const setForeground = useColorStore((state) => state.setForeground);
   const setBackground = useColorStore((state) => state.setBackground);
   const syncFromCanvas = useLayersStore((state) => state.syncFromCanvas);
-  const { snapshot } = useHistory();
-  const snapshotRef = useRef(snapshot);
-  snapshotRef.current = snapshot;
-
   useEffect(() => {
     if (!hostRef.current) return;
+    const tab = initialTab.current;
+    const saved = documents.get(tab.id);
     let isDisposed = false;
+    let ready = false;
 
     const canvas = new fabric.Canvas(hostRef.current, {
-      width,
-      height,
-      backgroundColor: "#ffffff",
+      width: saved?.width ?? tab.width,
+      height: saved?.height ?? tab.height,
+      backgroundColor: saved?.background ?? tab.background,
       preserveObjectStacking: true,
       stopContextMenu: true,
       selection: true,
     });
 
     const cleanupEvents = wireCanvasEvents(canvas, () => {
-      if (isDisposed) return;
+      if (isDisposed || !ready || useHistoryStore.getState().restoring) return;
       useLayersStore.getState().syncFromCanvas(canvas);
-      snapshotRef.current("Canvas Change");
+      useHistoryStore.getState().push(JSON.stringify(canvas.toJSON(canvasProperties)), "Canvas Change");
+      useProjectStore.getState().markModified(tab.id, true);
     });
 
     const wheel = (event: WheelEvent) => {
@@ -91,25 +99,70 @@ export default function CanvasEngine({ width, height }: CanvasEngineProps) {
       el.addEventListener("wheel", wheel, { passive: false });
     }
 
-    useCanvasStore.getState().setCanvas(canvas);
-    useLayersStore.getState().syncFromCanvas(canvas);
-    snapshotRef.current("Initial");
+    const initialize = () => {
+      if (isDisposed) {
+        canvas.dispose();
+        return;
+      }
+      ready = true;
+      const artboards = saved?.artboards ?? [{
+        id: "artboard-1", name: tab.name, width: canvas.getWidth(), height: canvas.getHeight(),
+        left: 0, top: 0, backgroundColor: tab.background, visible: true, locked: false,
+      }];
+      useCanvasStore.setState({ guides: saved?.guides ?? [] });
+      useLayersStore.setState({ layers: [], selectedId: null });
+      useArtboardsStore.setState({ artboards, selectedArtboardId: artboards[0]?.id ?? null });
+      useNotesStore.setState({ notes: saved?.notes ?? [] });
+      useAnimationStore.setState({
+        tracks: saved?.animation?.tracks ?? [], duration: saved?.animation?.duration ?? 5000,
+        currentTime: 0, isPlaying: false, selectedKeyframeId: null,
+      });
+      useLayersStore.getState().syncFromCanvas(canvas);
+      const history = histories.get(tab.id);
+      useHistoryStore.setState({ past: history?.past ?? [], future: history?.future ?? [], restoring: false });
+      if (!history) useHistoryStore.getState().push(JSON.stringify(canvas.toJSON(canvasProperties)), "Initial");
+      useCanvasStore.getState().setCanvas(canvas, tab.id);
+      canvas.requestRenderAll();
+    };
+    let loading = false;
+    queueMicrotask(() => {
+      if (isDisposed) return;
+      if (!saved) {
+        initialize();
+        return;
+      }
+      try {
+        loading = true;
+        canvas.loadFromJSON(saved.fabricJSON, () => {
+          loading = false;
+          initialize();
+        });
+      } catch {
+        loading = false;
+        useNotificationStore.getState().addToast("Could not restore this canvas.", "error");
+      }
+    });
 
     return () => {
       isDisposed = true;
       (canvas as any).isDisposed = true;
+      if (ready && useProjectStore.getState().tabs.some((item) => item.id === tab.id)) {
+        documents.set(tab.id, serializeProject(canvas, tab));
+        const { past, future } = useHistoryStore.getState();
+        histories.set(tab.id, { past, future });
+      }
       if (el) {
         el.removeEventListener("wheel", wheel);
       }
       cleanupEvents();
       useCanvasStore.getState().setCanvas(null);
       try {
-        canvas.dispose();
+        if (!loading) canvas.dispose();
       } catch (e) {
         console.warn("Canvas dispose:", e);
       }
     };
-  }, [height, width]);
+  }, [documents, histories]);
 
   const canvas = useCanvasStore((state) => state.canvas);
 
@@ -211,7 +264,7 @@ export default function CanvasEngine({ width, height }: CanvasEngineProps) {
   }, [canvas, zoom]);
 
   return (
-    <div ref={wrapperRef} className="relative flex-1 overflow-hidden bg-[var(--canvas-bg)]">
+    <div ref={wrapperRef} className="absolute inset-0 overflow-hidden bg-[var(--canvas-bg)]">
       <div className="absolute inset-0 overflow-auto">
         <div className="relative mx-auto w-fit pl-6 pt-6">
           <button
@@ -223,7 +276,7 @@ export default function CanvasEngine({ width, height }: CanvasEngineProps) {
           </button>
           <RulerHorizontal width={width} zoom={zoom} onCreateGuide={(position) => addGuide("v", position)} />
           <RulerVertical height={height} zoom={zoom} onCreateGuide={(position) => addGuide("h", position)} />
-          <div className="relative w-fit rounded-md border border-slate-700 bg-slate-900 shadow-[0_16px_40px_rgba(0,0,0,0.45)]">
+          <div className="canvas-paper relative w-fit rounded-md border border-slate-700 shadow-[0_16px_40px_rgba(0,0,0,0.45)]">
             <canvas ref={hostRef} width={width} height={height} style={{ display: 'block' }} />
             <GridOverlay visible={gridVisible} gridSize={gridSize} zoom={zoom} />
             <GuideOverlay width={width} height={height} zoom={zoom} />
