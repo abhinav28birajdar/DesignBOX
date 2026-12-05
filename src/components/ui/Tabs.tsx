@@ -35,8 +35,14 @@ interface TabsListProps {
   className?: string;
 }
 
-export function TabsList({ children, className }: TabsListProps) {
-  return <div className={className || "flex gap-2 mb-3 border-b border-border"}>{children}</div>;
+export function TabsList({ children, className, activeTab, setActiveTab }: TabsListProps) {
+  return (
+    <div role="tablist" className={className || "flex gap-2 mb-3 border-b border-border"}>
+      {React.Children.map(children, (child) => React.isValidElement(child)
+        ? React.cloneElement(child as React.ReactElement<TabsTriggerProps>, { activeTab, setActiveTab })
+        : child)}
+    </div>
+  );
 }
 
 interface TabsTriggerProps {
@@ -51,6 +57,9 @@ export function TabsTrigger({ value, children, activeTab, setActiveTab, classNam
   const baseClass = className ? `${className}` : `px-3 py-2 text-sm font-medium border-b-2 transition`;
   return (
     <button
+      type="button"
+      role="tab"
+      aria-selected={activeTab === value}
       onClick={() => setActiveTab?.(value)}
       className={activeTab === value
         ? `${baseClass} border-accent text-accent`
@@ -70,5 +79,5 @@ interface TabsContentProps {
 
 export function TabsContent({ value, children, activeTab, className }: TabsContentProps) {
   if (activeTab !== value) return null;
-  return <div className={className}>{children}</div>;
+  return <div role="tabpanel" className={className}>{children}</div>;
 }
