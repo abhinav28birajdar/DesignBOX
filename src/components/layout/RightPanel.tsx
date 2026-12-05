@@ -13,6 +13,7 @@ import AIToolsPanel from "@/components/panels/AIToolsPanel";
 import NotesPanel from "@/components/panels/NotesPanel";
 import PatternsPanel from "@/components/panels/PatternsPanel";
 import PluginsPanel from "@/components/panels/PluginsPanel";
+import type { SavedProject } from "@/utils/fileUtils";
 
 type TabKey =
   | "layers"
@@ -47,7 +48,7 @@ const TAB_ICONS: Record<TabKey, string> = {
   plugins: "🔌",
 };
 
-export default function RightPanel() {
+export default function RightPanel({ onOpenDocument }: { onOpenDocument: (project: SavedProject) => void }) {
   const [activeTab, setActiveTab] = useState<TabKey>("layers");
 
   const renderPanel = () => {
@@ -65,7 +66,7 @@ export default function RightPanel() {
       case "gradient":
         return <GradientEditor />;
       case "assets":
-        return <AssetsPanel />;
+        return <AssetsPanel onOpenDocument={onOpenDocument} />;
       case "navigator":
         return <NavigatorPanel />;
       case "artboards":

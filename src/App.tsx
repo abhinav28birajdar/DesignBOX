@@ -28,13 +28,14 @@ import { useCanvasStore } from "@/store/canvasStore";
 import { useFileHandler } from "@/hooks/useFileHandler";
 import { useAutoSave } from "@/hooks/useAutoSave";
 import { useKeyboardShortcuts } from "@/hooks/useKeyboardShortcuts";
+import { useCanvasClipboard } from "@/hooks/useCanvasClipboard";
 import { useHistory } from "@/hooks/useHistory";
 import { useLayersStore } from "@/store/layersStore";
 import type { fabric } from "fabric";
 import type { ProjectTab } from "@/types";
 import { useHistoryStore, type HistoryEntry } from "@/store/historyStore";
 import { useNotificationStore } from "@/store/notificationStore";
-import { canvasProperties, readImage, readProject, type SavedProject } from "@/utils/fileUtils";
+import { addSvgLayer, canvasProperties, readImage, readProject, shapeDragType, type SavedProject } from "@/utils/fileUtils";
 import ContextMenu from "@/components/overlays/ContextMenu";
 import ToastContainer from "@/components/overlays/ToastContainer";
 import HomePage from "@/pages/HomePage";
@@ -80,6 +81,7 @@ export default function App() {
   const { saveProject, saveAsProject } = useFileHandler();
   const { undo, redo } = useHistory();
   useAutoSave();
+  useCanvasClipboard();
 
   useEffect(() => {
     const timeout = window.setTimeout(() => setShowSplash(false), 850);
@@ -133,6 +135,13 @@ export default function App() {
   };
 
   const activeTab = tabs.find((tab) => tab.id === activeTabId) || tabs[0];
+  const handleCloseTab = (id: string) => {
+    if (useHistoryStore.getState().restoring) return;
+    closeTab(id);
+    documents.delete(id);
+    histories.delete(id);
+    if (!useProjectStore.getState().tabs.length) setIsOnHomePage(true);
+  };
 
   useKeyboardShortcuts({
     undo,
@@ -183,6 +192,17 @@ export default function App() {
   };
 
   const handleDrop = async (event: DragEvent<HTMLDivElement>) => {
+    const shape = event.dataTransfer.getData(shapeDragType);
+    if (shape && canvas) {
+      event.preventDefault();
+      try {
+        const { name, svg } = JSON.parse(shape);
+        await addSvgLayer(canvas, svg, name, canvas.getPointer(event.nativeEvent));
+      } catch {
+        useNotificationStore.getState().addToast("Could not add this SVG to the canvas.", "error");
+      }
+      return;
+    }
     const file = event.dataTransfer.files[0];
     if (!file) return;
     event.preventDefault();
@@ -226,6 +246,9 @@ export default function App() {
       <TopMenuBar
         onNew={() => setModal("newProject", true)}
         onOpen={openAny}
+        onClose={() => {
+          if (activeTab) handleCloseTab(activeTab.id);
+        }}
         onSave={saveProject}
         onSaveAs={saveAsProject}
         onExport={() => setModal("export", true)}
@@ -259,11 +282,7 @@ export default function App() {
             <span
               onClick={(e) => {
                 e.stopPropagation();
-                if (useHistoryStore.getState().restoring) return;
-                closeTab(tab.id);
-                documents.delete(tab.id);
-                histories.delete(tab.id);
-                if (tabs.length === 1) setIsOnHomePage(true);
+                handleCloseTab(tab.id);
               }}
             >
               x
@@ -281,7 +300,7 @@ export default function App() {
         <LeftToolbar />
         <div className="flex-1 relative overflow-hidden"
           onDragOver={(event) => {
-            if (event.dataTransfer.types.includes("Files")) event.preventDefault();
+            if (event.dataTransfer.types.some((type) => type === "Files" || type === shapeDragType)) event.preventDefault();
           }}
           onDrop={handleDrop}
         >
@@ -289,7 +308,7 @@ export default function App() {
           <SelectionManager />
           <ContextMenu />
         </div>
-        <RightPanel />
+        <RightPanel onOpenDocument={openDocument} />
       </div>
 
       {showAnimationTimeline && (

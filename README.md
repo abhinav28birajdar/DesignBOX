@@ -9,6 +9,9 @@ DesignBox is a browser-based photo and graphic design editor. [Open DesignBox](h
 - [x] Open browser-supported images or a layered `.designbox` project from Home or the File menu. Drop an image onto the editor to add it as a layer.
 - [x] Create independent document tabs. Use **File → Save** for browser-local storage and **File → Save As** for a portable project. Recent Projects includes saved files and the latest recoverable autosave.
 - [x] Edit with the layer stack, selection tools, brush, eraser, shape and text tools, adjustments, guides, and the navigator. The layer panel also exposes groups, blending, and layer styling.
+- [x] Draw straight and Bézier segments with the Pen tool. Click to place a corner, drag to pull a curve, and press Enter to finish an open path.
+- [x] Copy and paste layers between tabs, paste in place, and paste browser-supported images, SVG markup, or image URLs that allow cross-origin access.
+- [x] Import reusable SVG shapes, drag library shapes onto the canvas, extract a palette from an image, and save reusable local project templates.
 - [x] Export the full document as PNG, JPEG, WebP, PDF, or SVG. PNG can omit the document background. Use the scale control for raster and PDF exports.
 - [x] Add and manage artboard regions in the Artboards panel. Export a selected region as PNG or all visible regions as a ZIP.
 - [x] Animate layer transforms and opacity in **View → Animation Timeline**. Scrub the playhead, add keyframes, and export GIF, APNG, WebM, or a ZIP of PNG frames. WebM depends on browser MediaRecorder support.

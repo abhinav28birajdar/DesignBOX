@@ -18,26 +18,28 @@ export default function GuideOverlay({ width, height, zoom }: GuideOverlayProps)
   if (!guidesVisible) return null;
 
   return (
-    <div className="absolute inset-0 z-20">
+    <div className="pointer-events-none absolute inset-0 z-20">
       {guides.map((guide) => {
         const scaled = guide.position * (zoom / 100);
         if (guide.axis === "v") {
           return (
             <button
               key={guide.id}
-              className="absolute top-0 h-full w-1 cursor-col-resize bg-sky-400/70"
+              className="pointer-events-auto absolute top-0 h-full w-1 cursor-col-resize bg-sky-400/70"
+              aria-label="Vertical guide"
               style={{ left: `${scaled}px` }}
-              onMouseDown={() => {
+              onPointerDown={(event) => {
+                event.currentTarget.setPointerCapture(event.pointerId);
                 dragIdRef.current = guide.id;
               }}
-              onMouseMove={(event) => {
+              onPointerMove={(event) => {
                 if (dragIdRef.current !== guide.id) return;
                 const rect = (event.currentTarget.parentElement as HTMLDivElement).getBoundingClientRect();
                 const x = event.clientX - rect.left;
                 const canvasPos = x / (zoom / 100);
                 moveGuide(guide.id, canvasPos);
               }}
-              onMouseUp={(event) => {
+              onPointerUp={(event) => {
                 if (dragIdRef.current !== guide.id) return;
                 const rect = (event.currentTarget.parentElement as HTMLDivElement).getBoundingClientRect();
                 const x = event.clientX - rect.left;
@@ -61,19 +63,21 @@ export default function GuideOverlay({ width, height, zoom }: GuideOverlayProps)
         return (
           <button
             key={guide.id}
-            className="absolute left-0 h-1 w-full cursor-row-resize bg-sky-400/70"
+            className="pointer-events-auto absolute left-0 h-1 w-full cursor-row-resize bg-sky-400/70"
+            aria-label="Horizontal guide"
             style={{ top: `${scaled}px` }}
-            onMouseDown={() => {
+            onPointerDown={(event) => {
+              event.currentTarget.setPointerCapture(event.pointerId);
               dragIdRef.current = guide.id;
             }}
-            onMouseMove={(event) => {
+            onPointerMove={(event) => {
               if (dragIdRef.current !== guide.id) return;
               const rect = (event.currentTarget.parentElement as HTMLDivElement).getBoundingClientRect();
               const y = event.clientY - rect.top;
               const canvasPos = y / (zoom / 100);
               moveGuide(guide.id, canvasPos);
             }}
-            onMouseUp={(event) => {
+            onPointerUp={(event) => {
               if (dragIdRef.current !== guide.id) return;
               const rect = (event.currentTarget.parentElement as HTMLDivElement).getBoundingClientRect();
               const y = event.clientY - rect.top;

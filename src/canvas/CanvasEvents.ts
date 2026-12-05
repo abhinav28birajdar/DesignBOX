@@ -2,15 +2,11 @@ import type { fabric } from "fabric";
 import { useCanvasStore } from "@/store/canvasStore";
 
 export const wireCanvasEvents = (canvas: fabric.Canvas, onChange: () => void): (() => void) => {
-  const setCursor = useCanvasStore.getState().setCursor;
-
-  const updateCursor = (event: fabric.IEvent<Event>) => {
-    if (!event.e) return;
-    const pointer = canvas.getPointer(event.e);
-    setCursor(Math.round(pointer.x), Math.round(pointer.y));
-  };
-
-  const onMutation = () => {
+  const onMutation = (event: fabric.IEvent<Event>) => {
+    if (event.target?.data?.tempToolObject || event.target?.data?.selectionOverlay) {
+      event.target.excludeFromExport = true;
+      return;
+    }
     onChange();
   };
 
@@ -54,14 +50,12 @@ export const wireCanvasEvents = (canvas: fabric.Canvas, onChange: () => void): (
     canvas.renderAll();
   };
 
-  canvas.on("mouse:move", updateCursor);
   canvas.on("object:added", onMutation);
   canvas.on("object:removed", onMutation);
   canvas.on("object:modified", onMutation);
   canvas.on("object:moving", onObjectMoving);
 
   return () => {
-    canvas.off("mouse:move", updateCursor);
     canvas.off("object:added", onMutation);
     canvas.off("object:removed", onMutation);
     canvas.off("object:modified", onMutation);

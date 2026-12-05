@@ -3,11 +3,12 @@ import { fabric } from "fabric";
 import { useUiStore } from "@/store/uiStore";
 import { useCanvasStore } from "@/store/canvasStore";
 import { useLayersStore } from "@/store/layersStore";
-import { useProjectStore } from "@/store/projectStore";
+import { copyLayers, duplicateLayers, pasteLayers } from "@/hooks/useCanvasClipboard";
 
 interface TopMenuBarProps {
   onNew: () => void;
   onOpen: (file: File) => void;
+  onClose: () => void;
   onSave: () => void;
   onSaveAs: () => void;
   onExport: () => void;
@@ -24,6 +25,7 @@ interface TopMenuBarProps {
 export default function TopMenuBar({
   onNew,
   onOpen,
+  onClose,
   onSave,
   onSaveAs,
   onExport,
@@ -45,8 +47,6 @@ export default function TopMenuBar({
   const canvas = useCanvasStore((state) => state.canvas);
   const setZoom = useCanvasStore((state) => state.setZoom);
   const syncFromCanvas = useLayersStore((state) => state.syncFromCanvas);
-  const closeTab = useProjectStore((state) => state.closeTab);
-  const activeTabId = useProjectStore((state) => state.activeTabId);
 
   // Close menus on outside click
   useEffect(() => {
@@ -132,18 +132,6 @@ export default function TopMenuBar({
     syncFromCanvas(canvas);
   };
 
-  const duplicateSelected = () => {
-    if (!canvas) return;
-    const active = getActive();
-    if (!active) return;
-    active.clone((cloned: fabric.Object) => {
-      cloned.set({ left: (active.left || 0) + 20, top: (active.top || 0) + 20 });
-      canvas.add(cloned);
-      canvas.setActiveObject(cloned);
-      canvas.renderAll();
-      syncFromCanvas(canvas);
-    });
-  };
 
   const deleteSelected = () => {
     if (!canvas) return;
@@ -288,10 +276,7 @@ export default function TopMenuBar({
               <div className="h-px bg-slate-800 my-1" />
               <button
                 className={menuItemClass}
-                onClick={() => {
-                  if (activeTabId) closeTab(activeTabId);
-                  setOpenMenu(null);
-                }}
+                onClick={() => close(onClose)}
               >
                 <span>Close Tab</span>
                 <span className={shortcutClass}>Ctrl+W</span>
@@ -319,7 +304,19 @@ export default function TopMenuBar({
                 <span className={shortcutClass}>Ctrl+Shift+Z</span>
               </button>
               <div className="h-px bg-slate-800 my-1" />
-              <button className={menuItemClass} onClick={() => close(duplicateSelected)}>
+              <button className={menuItemClass} onClick={() => close(() => copyLayers(true))}>
+                <span>Cut</span><span className={shortcutClass}>Ctrl+X</span>
+              </button>
+              <button className={menuItemClass} onClick={() => close(() => copyLayers())}>
+                <span>Copy</span><span className={shortcutClass}>Ctrl+C</span>
+              </button>
+              <button className={menuItemClass} onClick={() => close(() => void pasteLayers())}>
+                <span>Paste</span><span className={shortcutClass}>Ctrl+V</span>
+              </button>
+              <button className={menuItemClass} onClick={() => close(() => void pasteLayers(true))}>
+                <span>Paste in Place</span><span className={shortcutClass}>Ctrl+Shift+V</span>
+              </button>
+              <button className={menuItemClass} onClick={() => close(() => void duplicateLayers())}>
                 <span>Duplicate</span>
                 <span className={shortcutClass}>Ctrl+J</span>
               </button>
@@ -403,7 +400,7 @@ export default function TopMenuBar({
                 <span>New Layer</span>
                 <span className={shortcutClass}>Ctrl+Shift+N</span>
               </button>
-              <button className={menuItemClass} onClick={() => close(duplicateSelected)}>
+              <button className={menuItemClass} onClick={() => close(() => void duplicateLayers())}>
                 <span>Duplicate Layer</span>
                 <span className={shortcutClass}>Ctrl+J</span>
               </button>

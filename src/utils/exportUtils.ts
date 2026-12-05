@@ -12,12 +12,15 @@ export function renderDocument(
     width: canvas.getWidth(), height: canvas.getHeight(),
     enableRetinaScaling: canvas.enableRetinaScaling,
   };
+  const overlays = canvas.getObjects().filter((object) => object.visible && object.excludeFromExport);
   try {
     canvas.viewportTransform = [1, 0, 0, 1, 0, 0];
     canvas.backgroundColor = background;
+    overlays.forEach((object) => { object.visible = false; });
     return canvas.toCanvasElement(scale, crop);
   } finally {
     Object.assign(canvas, before);
+    overlays.forEach((object) => { object.visible = true; });
     canvas.calcViewportBoundaries();
   }
 }

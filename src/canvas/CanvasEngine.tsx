@@ -47,6 +47,7 @@ interface CanvasEngineProps {
 export default function CanvasEngine({ tab, documents, histories }: CanvasEngineProps) {
   const { width, height } = tab;
   const initialTab = useRef(tab);
+  const toolCleanup = useRef<(() => void) | undefined>();
   const hostRef = useRef<HTMLCanvasElement | null>(null);
   const wrapperRef = useRef<HTMLDivElement | null>(null);
 
@@ -146,6 +147,8 @@ export default function CanvasEngine({ tab, documents, histories }: CanvasEngine
     return () => {
       isDisposed = true;
       (canvas as any).isDisposed = true;
+      toolCleanup.current?.();
+      toolCleanup.current = undefined;
       if (ready && useProjectStore.getState().tabs.some((item) => item.id === tab.id)) {
         documents.set(tab.id, serializeProject(canvas, tab));
         const { past, future } = useHistoryStore.getState();
@@ -223,7 +226,7 @@ export default function CanvasEngine({ tab, documents, histories }: CanvasEngine
           activateCloneTool(context);
           break;
         case "pen":
-          activatePenTool(context);
+          toolCleanup.current = activatePenTool(context);
           break;
         case "hand":
           activateHandTool(context);
@@ -247,10 +250,19 @@ export default function CanvasEngine({ tab, documents, histories }: CanvasEngine
           activateMoveTool(context);
       }
 
+      canvas.on("mouse:move", ({ e }) => {
+        if (!e) return;
+        const pointer = canvas.getPointer(e);
+        useCanvasStore.getState().setCursor(Math.round(pointer.x), Math.round(pointer.y));
+      });
       canvas.renderAll();
     } catch (err) {
       console.warn("Tool activation:", err);
     }
+    return () => {
+      toolCleanup.current?.();
+      toolCleanup.current = undefined;
+    };
   }, [activeTool, background, canvas, foreground, options, setBackground, setForeground, syncFromCanvas]);
 
   useEffect(() => {
@@ -265,7 +277,7 @@ export default function CanvasEngine({ tab, documents, histories }: CanvasEngine
 
   return (
     <div ref={wrapperRef} className="absolute inset-0 overflow-hidden bg-[var(--canvas-bg)]">
-      <div className="absolute inset-0 overflow-auto">
+      <div className="absolute inset-0 overflow-auto" data-designbox-workspace>
         <div className="relative mx-auto w-fit pl-6 pt-6">
           <button
             className="absolute left-0 top-0 h-6 w-6 bg-slate-800 text-[10px] text-slate-400 z-10"

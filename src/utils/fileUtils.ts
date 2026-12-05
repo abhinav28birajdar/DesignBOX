@@ -84,6 +84,35 @@ export async function readImage(file: File): Promise<fabric.Image> {
   });
 }
 
+export function readSvg(markup: string): Promise<fabric.Object> {
+  const svg = new DOMParser().parseFromString(markup, "image/svg+xml").documentElement;
+  if (svg.localName !== "svg") return Promise.reject(new Error("Choose a valid SVG file."));
+  return new Promise((resolve, reject) => {
+    fabric.loadSVGFromString(markup, (items, options) => {
+      const shapes = items.filter(Boolean);
+      if (shapes.length) resolve(fabric.util.groupSVGElements(shapes, options));
+      else reject(new Error("The SVG does not contain a supported vector shape."));
+    });
+  });
+}
+
+export const shapeDragType = "application/x-designbox-svg";
+
+export async function addSvgLayer(canvas: fabric.Canvas, markup: string, name: string, position?: { x: number; y: number }) {
+  const shape = await readSvg(markup);
+  if (useCanvasStore.getState().canvas !== canvas) return;
+  shape.scale(Math.min(1, (canvas.getWidth() * 0.8) / (shape.width || 1),
+    (canvas.getHeight() * 0.8) / (shape.height || 1)));
+  shape.set({
+    left: position ? position.x - shape.getScaledWidth() / 2 : (canvas.getWidth() - shape.getScaledWidth()) / 2,
+    top: position ? position.y - shape.getScaledHeight() / 2 : (canvas.getHeight() - shape.getScaledHeight()) / 2,
+    data: { name },
+  });
+  canvas.add(shape);
+  canvas.setActiveObject(shape);
+  canvas.requestRenderAll();
+}
+
 export async function listProjects(): Promise<Array<{ id: string; project: SavedProject }>> {
   const projects: Array<{ id: string; project: SavedProject }> = [];
   await localforage.iterate((value: unknown, key: string) => {

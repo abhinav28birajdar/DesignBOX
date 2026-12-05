@@ -4,12 +4,15 @@ import { useArtboardsStore } from "@/store/artboardsStore";
 import { useCanvasStore } from "@/store/canvasStore";
 import { useNotificationStore } from "@/store/notificationStore";
 import { canvasToBlob, renderDocument, zipFiles } from "@/utils/exportUtils";
+import { canvasProperties } from "@/utils/fileUtils";
 import type { Artboard } from "@/utils/artboardUtils";
+import type { fabric } from "fabric";
 
 export default function ArtboardsPanel() {
   const canvas = useCanvasStore((state) => state.canvas);
   const { artboards, selectedArtboardId, selectArtboard, addArtboard, updateArtboard, deleteArtboard, setArtboards } = useArtboardsStore();
   const [exporting, setExporting] = useState(false);
+  const [duplicating, setDuplicating] = useState(false);
   const selected = artboards.find((board) => board.id === selectedArtboardId);
 
   const focus = (board: Artboard) => {
@@ -75,6 +78,34 @@ export default function ArtboardsPanel() {
     setArtboards(ordered);
   };
 
+  const duplicate = async () => {
+    if (!canvas || !selected) return;
+    setDuplicating(true);
+    try {
+      const left = Math.max(...artboards.map((board) => board.left + board.width)) + 48;
+      const clones = await Promise.all(canvas.getObjects().filter((object) => {
+        if (object.excludeFromExport) return false;
+        const center = object.getCenterPoint();
+        return center.x >= selected.left && center.x < selected.left + selected.width &&
+          center.y >= selected.top && center.y < selected.top + selected.height;
+      }).map((object) => new Promise<fabric.Object>((resolve) => object.clone(resolve, canvasProperties))));
+      if (useCanvasStore.getState().canvas !== canvas) return;
+      const board = { ...selected, id: crypto.randomUUID(), name: `${selected.name} copy`, left };
+      for (const clone of clones) {
+        clone.set({ left: (clone.left ?? 0) + left - selected.left,
+          data: { ...clone.data, layerId: crypto.randomUUID() } });
+        clone.setCoords();
+      }
+      canvas.add(...clones);
+      addArtboard(board);
+      focus(board);
+    } catch {
+      useNotificationStore.getState().addToast("Could not duplicate this artboard.", "error");
+    } finally {
+      setDuplicating(false);
+    }
+  };
+
   return (
     <section className="flex flex-col gap-3 p-3 text-sm">
       <div className="flex items-center justify-between">
@@ -119,6 +150,8 @@ export default function ArtboardsPanel() {
           <div className="flex flex-wrap gap-2">
             <button className="surface rounded px-2 py-1" onClick={() => reorder(-1)}>Move up</button>
             <button className="surface rounded px-2 py-1" onClick={() => reorder(1)}>Move down</button>
+            <button className="surface rounded px-2 py-1" disabled={duplicating}
+              onClick={() => void duplicate()}>{duplicating ? "Duplicating…" : "Duplicate with layers"}</button>
             <button className="surface rounded px-2 py-1" onClick={() => updateArtboard(selected.id, { locked: !selected.locked })}>
               {selected.locked ? "Unlock" : "Lock"}
             </button>

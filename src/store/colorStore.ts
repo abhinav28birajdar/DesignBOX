@@ -14,8 +14,8 @@ interface ColorState {
 }
 
 export const useColorStore = create<ColorState>((set) => ({
-  foreground: "#ffffff",
-  background: "#000000",
+  foreground: "#000000",
+  background: "#ffffff",
   swatches: ["#ffffff", "#000000", "#6366f1", "#ef4444", "#22c55e", "#f59e0b", "#3b82f6", "#ec4899"],
   gradientStops: [
     { offset: 0, color: "#6366f1", opacity: 1 },
@@ -24,7 +24,7 @@ export const useColorStore = create<ColorState>((set) => ({
   setForeground: (color) => set({ foreground: color }),
   setBackground: (color) => set({ background: color }),
   swapColors: () => set((state) => ({ foreground: state.background, background: state.foreground })),
-  resetColors: () => set({ foreground: "#ffffff", background: "#000000" }),
+  resetColors: () => set({ foreground: "#000000", background: "#ffffff" }),
   addSwatch: (color) => set((state) => ({ swatches: Array.from(new Set([color, ...state.swatches])).slice(0, 24) })),
   setGradientStops: (stops) => set({ gradientStops: stops }),
 }));

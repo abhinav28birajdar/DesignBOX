@@ -18,8 +18,10 @@ self.addEventListener("fetch", (event) => {
   const { request } = event;
   if (request.method !== "GET") return;
   if (request.mode === "navigate" && request.url.startsWith(self.registration.scope)) {
-    event.respondWith(caches.open(cacheName).then((cache) => cache.match(appShell)));
+    event.respondWith(caches.open(cacheName).then(async (cache) =>
+      (await cache.match(appShell, { ignoreVary: true })) ?? fetch(request)));
   } else if (assets.has(request.url)) {
-    event.respondWith(caches.open(cacheName).then(async (cache) => (await cache.match(request)) ?? fetch(request)));
+    event.respondWith(caches.open(cacheName).then(async (cache) =>
+      (await cache.match(request.url, { ignoreVary: true })) ?? fetch(request)));
   }
 });

@@ -47,7 +47,7 @@ export const useLayersStore = create<LayersState>((set, get) => ({
   layers: [],
   selectedId: null,
   syncFromCanvas: (canvas) => {
-    const objects = canvas.getObjects();
+    const objects = canvas.getObjects().filter((object) => !object.data?.tempToolObject && !object.data?.selectionOverlay);
     const assigned = new Set<string>();
     const layers = objects
       .map((obj, index) => {
