@@ -21,8 +21,12 @@ export default defineConfig({
         ].sort();
         const content = await Promise.all(files.map((file) => readFile(join(dir, file))));
         const hash = createHash("sha256");
-        content.forEach((file) => hash.update(file));
         const script = await readFile("src/service-worker.js", "utf8");
+        hash.update(script);
+        files.forEach((file, index) => {
+          hash.update(file);
+          hash.update(content[index]);
+        });
         await writeFile(join(dir, "designbox-sw.js"), script
           .replace('"__CACHE_VERSION__"', JSON.stringify(hash.digest("hex").slice(0, 16)))
           .replace('"__PRECACHE_FILES__"', JSON.stringify(files)));
